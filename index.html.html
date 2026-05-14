@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MI Directors Read-Only Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{--accent:#0056b3;--accent2:#16a085;--card:#fff;--text:#1f2937;--muted:#64748b;--border:#dbe3ef;--bg:#eef3f8;--shadow:0 12px 32px rgba(15,23,42,.10)}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:linear-gradient(135deg,#f8fafc,var(--bg));color:var(--text)}
+.container{width:min(1300px,calc(100% - 28px));margin:24px auto;padding:26px;background:rgba(255,255,255,.86);border-radius:24px;box-shadow:var(--shadow);border:1px solid rgba(255,255,255,.7)}
+.header{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:18px}h1{margin:0;font-size:clamp(26px,3vw,38px);letter-spacing:-.04em}h1 span{display:block;margin-top:6px;font-size:13px;color:var(--muted);font-weight:500;letter-spacing:0}
+.badge{padding:10px 14px;border-radius:999px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:white;font-weight:900;font-size:12px;white-space:nowrap}
+.toolbar{display:grid;grid-template-columns:1fr 1fr 1fr auto auto;gap:12px;align-items:end;padding:16px;border:1px solid var(--border);border-radius:18px;background:white;box-shadow:var(--shadow);margin-bottom:20px}
+label{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:800;margin-bottom:6px;display:block}input,select{width:100%;height:42px;border:1px solid var(--border);border-radius:12px;padding:0 12px;background:#f8fafc}
+button{height:42px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--accent),#2563eb);color:#fff;font-weight:900;padding:0 16px;cursor:pointer;white-space:nowrap}button.secondary{background:linear-gradient(135deg,#64748b,#475569)}
+.section{position:relative;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:22px;margin-bottom:22px;box-shadow:var(--shadow);overflow:hidden}.section:before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,var(--accent),var(--accent2),#8e44ad)}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}h2{margin:0;font-size:20px}.muted{font-size:12px;color:var(--muted)}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}.card{border:1px solid var(--border);border-radius:16px;padding:15px;background:linear-gradient(180deg,#fff,#f8fafc)}.card h3{margin:0;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em}.card p{margin:8px 0 0;color:var(--accent2);font-size:22px;font-weight:900}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}.chart{min-height:320px;border:1px solid var(--border);border-radius:16px;padding:14px;background:white}.chart canvas{max-height:280px!important}
+.table-wrap{max-height:360px;overflow:auto;border:1px solid var(--border);border-radius:14px;margin-top:12px}table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}th{position:sticky;top:0;background:#1f2937;color:#fff;text-align:left;padding:10px;white-space:nowrap}td{padding:9px;border-bottom:1px solid var(--border)}.pill{padding:4px 10px;border-radius:999px;font-size:10px;font-weight:900;text-transform:uppercase}.pending{background:#fff4cc;color:#d35400}.completed{background:#d8fff1;color:#008767}
+.insight{display:grid;gap:10px;font-size:13px}.insight div{background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:10px}.insight strong{color:var(--accent)}
+.footer{text-align:center;color:var(--muted);font-size:12px;margin-top:14px}
+@media(max-width:1000px){.toolbar,.kpi,.grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:700px){.container{width:calc(100% - 18px);padding:14px}.header{flex-direction:column}.toolbar,.kpi,.grid{grid-template-columns:1fr}}
+@media print{.toolbar button,.footer{display:none}body{background:white}.container{box-shadow:none;margin:0;width:100%;padding:10px}.section{box-shadow:none;break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header"><h1>MI Cash Delivery Dashboard<span>Read-only directors monitoring dashboard</span></h1><div class="badge">DIRECTORS VIEW</div></div>
+  <div class="toolbar">
+    <div><label>From Date</label><input type="date" id="fromDate"></div>
+    <div><label>To Date</label><input type="date" id="toDate"></div>
+    <div><label>Bank Template</label><select id="bankFilter"><option value="">All Bank Templates</option><option value="HNB(SITREK)">HNB (Current A/C)</option><option value="HNB(Savings A/C)">HNB (Savings A/C)</option><option value="NTB(SITREK)">NTB_SITREK</option></select></div>
+    <button onclick="loadDashboard()">Refresh Dashboard</button><button class="secondary" onclick="window.print()">Print View</button>
+  </div>
+  <section class="section"><div class="section-head"><h2>Live Records Dashboard</h2><button onclick="loadDashboard()">Refresh</button></div><div id="dbContainer" class="table-wrap" style="display:none"><table><thead><tr><th>Bank</th><th>Req No</th><th>Branch</th><th>Delivery Date</th><th>Amount</th><th>Receipt No</th><th>Status</th></tr></thead><tbody id="dbBody"></tbody></table></div><p id="dbStatus" class="muted">Loading records...</p></section>
+  <section class="section"><div class="section-head"><h2>Analytics Dashboard</h2><span id="filterLabel" class="muted">All records</span></div>
+    <div class="kpi">
+      <div class="card"><h3>Total Requests</h3><p id="kpiRequests">0</p></div><div class="card"><h3>Total Amount</h3><p id="kpiAmount">0</p></div><div class="card"><h3>Pending</h3><p id="kpiPending">0</p></div><div class="card"><h3>Completed</h3><p id="kpiCompleted">0</p></div>
+      <div class="card"><h3>Pending Amount</h3><p id="kpiPendingAmount">0</p></div><div class="card"><h3>Average Request</h3><p id="kpiAverage">0</p></div><div class="card"><h3>Completion Rate</h3><p id="kpiRate">0%</p></div><div class="card"><h3>Highest Request</h3><p id="kpiHighest">0</p></div>
+      <div class="card"><h3>Total Delivery Cost</h3><p id="kpiDeliveryCost">0</p></div><div class="card"><h3>Following Day Cost</h3><p id="kpiFollowingCost">0</p></div><div class="card"><h3>Same Day Cost</h3><p id="kpiSameDayCost">0</p></div><div class="card"><h3>Overdue Pending</h3><p id="kpiOverduePending">0</p></div>
+    </div>
+    <div class="grid"><div class="chart"><canvas id="dailyChart"></canvas></div><div class="chart"><canvas id="bankChart"></canvas></div><div class="chart"><canvas id="branchChart"></canvas></div><div class="chart"><canvas id="statusChart"></canvas></div><div class="chart"><canvas id="deliveryStatusChart"></canvas></div><div class="chart"><canvas id="monthlyTrendChart"></canvas></div><div class="chart"><canvas id="deliveryCostChart"></canvas></div><div class="chart"><canvas id="receiptAgingChart"></canvas></div><div class="chart"><h2 style="font-size:18px;margin-top:0">Analytics Insight Summary</h2><div id="insights" class="insight">Loading insights...</div></div></div>
+  </section>
+  <section class="section"><div class="section-head"><h2>Pending Receipt Follow-up List</h2><span class="muted">Top pending receipt items</span></div><div class="table-wrap"><table><thead><tr><th>Req No</th><th>Bank</th><th>Branch</th><th>Delivery Date</th><th>Amount</th></tr></thead><tbody id="pendingBody"></tbody></table></div></section>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>Overdue Pending Branch Summary</h2>
+      <span class="muted">Branches with pending receipts past delivery date</span>
+    </div>
+    <div class="grid">
+      <div class="chart">
+        <canvas id="overdueBranchChart"></canvas>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Branch</th>
+              <th>Bank</th>
+              <th>Overdue Count</th>
+              <th>Overdue Amount</th>
+              <th>Oldest Delivery Date</th>
+            </tr>
+          </thead>
+          <tbody id="overdueBranchBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <div class="footer">Read-only dashboard. No save, update, print-letter, or admin functions are included.</div>
+</div>
+<script>
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwUubup2Mf4-l8Mh97Qh4EOGUMkZZ33_p6U3BAAFjcDaYNQ0gmHWKegwDKLwxLunOk5/exec";
+let charts = {};
+function normalizeDate(v){if(!v)return"";let s=String(v).trim();if(!s)return"";if(s.includes("T"))s=s.split("T")[0];s=s.replaceAll("/","-");let y=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(y)return`${y[1]}-${String(y[2]).padStart(2,"0")}-${String(y[3]).padStart(2,"0")}`;let d=s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);if(d)return`${d[3]}-${String(d[2]).padStart(2,"0")}-${String(d[1]).padStart(2,"0")}`;return s}
+function parseAmount(v){return parseFloat(String(v||"").replace(/,/g,"").replace(/[^0-9.-]/g,""))||0}
+function money(v){return"LKR "+Math.round(v||0).toLocaleString("en-US")}
+function esc(v){return String(v??"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]))}
+async function apiGet(){const r=await fetch(GOOGLE_SCRIPT_URL,{method:"GET",cache:"no-store"});const j=await r.json();if(Array.isArray(j))return{success:true,data:j};if(!j.success)throw new Error(j.message||"Backend request failed");return j}
+async function loadDashboard(){const s=document.getElementById("dbStatus");s.textContent="Syncing with backend...";try{const res=await apiGet();const data=res.data||[];const f=normalizeDate(fromDate.value),t=normalizeDate(toDate.value),b=bankFilter.value;const a=buildAnalytics(data,f,t,b);renderRows(a.filteredRows);updateKpis(a);renderCharts(a);renderPending(a.pendingRows);renderOverdueBranches(a.overdueBranchSummary||[]);renderInsights(a);updateFilter(f,t,b);s.textContent=`Updated: ${new Date().toLocaleString()} | Showing ${a.filteredRows.length.toLocaleString()} record(s)`}catch(e){console.error(e);s.textContent="Error syncing: "+e.message}}
+function buildAnalytics(data,f,t,bf){const rows=data.filter(r=>{const d=normalizeDate(r["Delivery Date"]||"");const b=r["Bank"]||r["Method"]||"";if(f&&d<f)return false;if(t&&d>t)return false;if(bf&&b!==bf)return false;return true});let total=0,pending=0,completed=0,pendingAmt=0,delCost=0,following=0,same=0,overdue=0,high={amount:0};const daily={},bank={},branch={},status={Pending:0,Completed:0},delStatus={},delCostMap={},monthly={},aging={"0-2 Days":0,"3-7 Days":0,"8-14 Days":0,"15+ Days":0},overdueBranchMap={},pend=[];const today=normalizeDate(new Date().toLocaleDateString("en-CA"));rows.forEach(r=>{const amt=parseAmount(r["Amount"]);const cost=parseAmount(r["Delivery Cost"]);const ds=r["Delivery Status"]||"Not Applicable";const d=normalizeDate(r["Delivery Date"]||"")||"Unknown";const m=d!="Unknown"?d.slice(0,7):"Unknown";const bk=r["Bank"]||r["Method"]||"Unknown";const br=r["Branch"]||"Unknown";const rec=r["Receipt Number"]||r["Receipt No"]||r.receiptNo||"";total+=amt;delCost+=cost;if(ds==="Following Day")following+=cost;if(ds==="Same Day")same+=cost;daily[d]=(daily[d]||0)+amt;bank[bk]=(bank[bk]||0)+amt;branch[br]=(branch[br]||0)+amt;monthly[m]=(monthly[m]||0)+amt;delStatus[ds]=(delStatus[ds]||0)+1;delCostMap[ds]=(delCostMap[ds]||0)+cost;if(String(rec).trim()){completed++;status.Completed++}else{pending++;status.Pending++;pendingAmt+=amt;pend.push(r);if(d!="Unknown"&&today>d){overdue++;
+                        const overdueKey=br+"||"+bk;
+                        if(!overdueBranchMap[overdueKey]) overdueBranchMap[overdueKey]={branch:br,bank:bk,count:0,amount:0,oldestDate:d};
+                        overdueBranchMap[overdueKey].count++;
+                        overdueBranchMap[overdueKey].amount+=amt;
+                        if(d<overdueBranchMap[overdueKey].oldestDate) overdueBranchMap[overdueKey].oldestDate=d;
+                        const age=Math.floor((new Date(today)-new Date(d))/86400000);if(age<=2)aging["0-2 Days"]++;else if(age<=7)aging["3-7 Days"]++;else if(age<=14)aging["8-14 Days"]++;else aging["15+ Days"]++}}if(amt>high.amount)high={amount:amt,reqNo:r["Request No"]||"",branch:br,bank:bk}});const topBranches=Object.entries(branch).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([branch,amount])=>({branch,amount}));const topBank=Object.entries(bank).sort((a,b)=>b[1]-a[1])[0]||["N/A",0];const topBranch=Object.entries(branch).sort((a,b)=>b[1]-a[1])[0]||["N/A",0];const overdueBranchSummary=Object.values(overdueBranchMap).sort((a,b)=>b.count-a.count||b.amount-a.amount);return{overdueBranchSummary,filteredRows:rows,totalRequests:rows.length,totalAmount:total,pending,completed,pendingAmount:pendingAmt,averageAmount:rows.length?total/rows.length:0,completionRate:rows.length?completed/rows.length:0,highestRequest:high,dailyTotals:daily,bankTotals:bank,topBranches,statusTotals:status,deliveryStatusTotals:delStatus,deliveryCostTotals:delCostMap,monthlyTotals:monthly,receiptAgingBuckets:aging,pendingRows:pend.slice(0,50),totalDeliveryCost:delCost,followingDayCost:following,sameDayCost:same,overduePending:overdue,topBank,topBranch}}
+function renderRows(rows){dbBody.innerHTML="";rows.slice().reverse().slice(0,25).forEach(r=>{const rec=r["Receipt Number"]||"";const done=String(rec).trim();dbBody.innerHTML+=`<tr><td>${esc(r["Bank"]||"N/A")}</td><td><strong>${esc(r["Request No"]||"N/A")}</strong></td><td>${esc(r["Branch"]||"N/A")}</td><td>${esc(normalizeDate(r["Delivery Date"]||""))}</td><td>${esc(r["Amount"]||"N/A")}</td><td>${esc(rec||"---")}</td><td><span class="pill ${done?"completed":"pending"}">${done?"Completed":"Pending"}</span></td></tr>`});dbContainer.style.display=rows.length?"block":"none";if(!rows.length)dbBody.innerHTML=`<tr><td colspan="7" style="text-align:center;color:#777">No records found.</td></tr>`}
+function updateKpis(a){kpiRequests.textContent=Number(a.totalRequests).toLocaleString();kpiAmount.textContent=money(a.totalAmount);kpiPending.textContent=Number(a.pending).toLocaleString();kpiCompleted.textContent=Number(a.completed).toLocaleString();kpiPendingAmount.textContent=money(a.pendingAmount);kpiAverage.textContent=money(a.averageAmount);kpiRate.textContent=Math.round(a.completionRate*100)+"%";kpiHighest.textContent=money(a.highestRequest.amount);kpiDeliveryCost.textContent=money(a.totalDeliveryCost);kpiFollowingCost.textContent=money(a.followingDayCost);kpiSameDayCost.textContent=money(a.sameDayCost);kpiOverduePending.textContent=Number(a.overduePending).toLocaleString()}
+function chartOptions(title,showY=true){return{responsive:true,maintainAspectRatio:false,plugins:{title:{display:true,text:title},legend:{position:"bottom"}},scales:showY?{y:{beginAtZero:true}}:{}}}
+function draw(id,type,labels,data,label,title,showY=true){if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id),{type,data:{labels,datasets:[{label,data,borderWidth:2,tension:.35,fill:type==="line"}]},options:chartOptions(title,showY)})}
+function renderCharts(a){const dates=Object.keys(a.dailyTotals).sort();draw("dailyChart","line",dates,dates.map(x=>a.dailyTotals[x]),"Daily Cash Demand","Daily Cash Demand Trend");const banks=Object.keys(a.bankTotals);draw("bankChart","bar",banks,banks.map(x=>a.bankTotals[x]),"Bank-wise Amount","Bank-wise Cash Distribution");draw("branchChart","bar",a.topBranches.map(x=>x.branch),a.topBranches.map(x=>x.amount),"Top Branch Amount","Top 10 Branch Demand");const st=Object.keys(a.statusTotals);draw("statusChart","doughnut",st,st.map(x=>a.statusTotals[x]),"Request Status","Completed vs Pending Requests",false);const ds=Object.keys(a.deliveryStatusTotals);draw("deliveryStatusChart","pie",ds,ds.map(x=>a.deliveryStatusTotals[x]),"Delivery Status Count","Same Day vs Following Day Count",false);const mo=Object.keys(a.monthlyTotals).sort();draw("monthlyTrendChart","bar",mo,mo.map(x=>a.monthlyTotals[x]),"Monthly Amount","Monthly Cash Demand");const dc=Object.keys(a.deliveryCostTotals);draw("deliveryCostChart","bar",dc,dc.map(x=>a.deliveryCostTotals[x]),"Delivery Cost","Delivery Cost by Delivery Status");const ag=Object.keys(a.receiptAgingBuckets);draw("receiptAgingChart","bar",ag,ag.map(x=>a.receiptAgingBuckets[x]),"Overdue Pending Count","Pending Receipt Aging")}
+function renderPending(rows){pendingBody.innerHTML="";if(!rows.length){pendingBody.innerHTML=`<tr><td colspan="5" style="text-align:center;color:#777">No pending receipts found.</td></tr>`;return}rows.forEach(r=>pendingBody.innerHTML+=`<tr><td><strong>${esc(r["Request No"]||"")}</strong></td><td>${esc(r["Bank"]||r["Method"]||"")}</td><td>${esc(r["Branch"]||"")}</td><td>${esc(normalizeDate(r["Delivery Date"]||""))}</td><td>${esc(r["Amount"]||"")}</td></tr>`)}
+
+function renderOverdueBranches(rows){
+  const body=document.getElementById("overdueBranchBody");
+  if(!body)return;
+  body.innerHTML="";
+  if(!rows.length){
+    body.innerHTML=`<tr><td colspan="5" style="text-align:center;color:#777">No overdue pending branches found.</td></tr>`;
+  }else{
+    rows.slice(0,15).forEach(r=>{
+      body.innerHTML+=`<tr><td><strong>${esc(r.branch)}</strong></td><td>${esc(r.bank)}</td><td>${Number(r.count).toLocaleString()}</td><td>${money(r.amount)}</td><td>${esc(r.oldestDate)}</td></tr>`;
+    });
+  }
+  const top=rows.slice(0,10);
+  if(charts.overdueBranchChart)charts.overdueBranchChart.destroy();
+  charts.overdueBranchChart=new Chart(document.getElementById("overdueBranchChart"),{
+    type:"bar",
+    data:{labels:top.map(x=>x.branch),datasets:[{label:"Overdue Pending Count",data:top.map(x=>x.count),borderWidth:2}]},
+    options:chartOptions("Top Overdue Pending Branches")
+  });
+}
+
+function renderInsights(a){insights.innerHTML=`<div><strong>Top Bank:</strong> ${esc(a.topBank[0])} - ${money(a.topBank[1])}</div><div><strong>Top Branch:</strong> ${esc(a.topBranch[0])} - ${money(a.topBranch[1])}</div><div><strong>Completion Health:</strong> ${Math.round(a.completionRate*100)}% completed, ${Number(a.pending).toLocaleString()} pending.</div><div><strong>Delivery Cost Split:</strong> Following Day ${money(a.followingDayCost)} / Same Day ${money(a.sameDayCost)}.</div><div><strong>Overdue Focus:</strong> ${Number(a.overduePending).toLocaleString()} pending receipt(s) are past delivery date.</div>`}
+function updateFilter(f,t,b){const p=[];if(f)p.push("From: "+f);if(t)p.push("To: "+t);if(b)p.push("Bank: "+b);filterLabel.textContent=p.length?p.join(" | "):"All records"}
+window.addEventListener("load",loadDashboard);
+</script>
+</body>
+</html>
